@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101a20">
+  <title>APOTHECARY — The Last Great Batch</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <div class="brand"><div class="brand-mark">✳</div><div><div class="brand-name">APOTHECARY</div><div class="brand-sub">THE LAST GREAT BATCH</div></div></div>
+      <div class="top-meta"><div class="run-stamp"><span class="live-dot"></span> FIELD NOTES <b id="run-number">01</b></div><button class="icon-button" id="help-button" aria-label="How to play">?</button></div>
+    </header>
+
+    <section class="game-layout">
+      <aside class="left-rail">
+        <div class="rail-heading">THE EXPEDITION</div>
+        <div class="round-card">
+          <div class="round-top"><span>CHAPTER <b id="chapter-number">01</b></span><span class="moon">☾</span></div>
+          <h1 id="chapter-name">The Verdant Mile</h1>
+          <p id="chapter-line">Gather what the forest forgot.</p>
+          <div class="goal-label">BATCH VALUE REQUIRED</div>
+          <div class="goal-value"><span>¤</span><strong id="target-value">320</strong></div>
+          <div class="progress-track"><div id="progress-fill"></div></div>
+          <div class="progress-caption"><span>REALIZED VALUE</span><b id="score-value">¤ 0</b></div>
+        </div>
+        <div class="resource-row">
+          <div class="resource-box"><span class="resource-icon">◉</span><div><small>COIN</small><b id="coins-value">¤ 8</b></div></div>
+          <div class="resource-box"><span class="resource-icon">⌁</span><div><small>BREWS</small><b id="brews-value">3 / 3</b></div></div>
+        </div>
+        <div class="rail-heading relic-title">RELICS <span id="relic-count">0 / 3</span></div>
+        <div id="relic-list" class="relic-list"><div class="empty-relic">No relics yet.<br><span>Find a little magic.</span></div></div>
+        <div class="rail-note"><span>✦</span> A careful hand makes<br>an extraordinary batch.</div>
+      </aside>
+
+      <section class="workbench">
+        <div class="bench-head">
+          <div><div class="eyebrow">YOUR WORKBENCH <span class="tiny-star">✳</span></div><h2>Choose your ingredients</h2></div>
+          <div class="deck-pile"><span class="pile-icon">▤</span><span><b id="deck-count">18</b><small>IN THE SATCHEL</small></span></div>
+        </div>
+        <div class="receipt-strip">
+          <div class="receipt-heading"><span>◈</span> POSSIBLE RECEIPTS</div>
+          <div class="receipt-chips" id="receipt-chips"><span class="receipt-chip active">Select ingredients to reveal a receipt</span></div>
+        </div>
+        <div id="ingredient-hand" class="ingredient-hand" aria-label="Ingredient hand"></div>
+        <div class="selection-bar">
+          <div class="selection-copy"><span class="selection-mark">✣</span><span><b id="selected-count">0</b> <span id="selected-label">ingredients chosen</span><small id="selection-hint">Choose up to 5 ingredients</small></span></div>
+          <div class="action-buttons"><button class="button button-quiet" id="discard-button">REFINE <span id="refines-left">2</span></button><button class="button button-primary" id="brew-button">BREW POTION <span>↗</span></button></div>
+        </div>
+        <div class="result-area" id="result-area" aria-live="polite"></div>
+        <div class="brew-history"><div class="history-title">BATCH LEDGER <span>THIS CHAPTER</span></div><div id="ledger" class="ledger"><div class="ledger-empty">Your first recipe is waiting to happen.</div></div></div>
+      </section>
+
+      <aside class="right-rail">
+        <div class="still-card">
+          <div class="still-top"><span>THE STILL</span><span class="still-status"><i></i> READY</span></div>
+          <div class="still-art"><div class="glow-orb"></div><div class="bubble bubble-one"></div><div class="bubble bubble-two"></div><div class="bubble bubble-three"></div><div class="still-glass"><div class="glass-neck"></div><div class="glass-body"><div class="liquid"></div><div class="shine"></div></div><div class="glass-foot"></div></div><div class="still-flame">✦</div></div>
+          <div class="still-caption"><b id="still-caption-title">Awaiting ingredients</b><span id="still-caption-text">Select a recipe to begin.</span></div>
+        </div>
+        <div class="formula-card"><div class="formula-title">THE FORMULA <span>i</span></div><div class="formula-row"><div class="formula-symbol">Σ</div><div><b>Potency</b><small>Ingredient values added</small></div></div><div class="formula-times">×</div><div class="formula-row"><div class="formula-symbol mult">✕</div><div><b>Receipt</b><small>Recipe multiplier applied</small></div></div><div class="formula-result"><span>SELLING PRICE</span><b>¤ <i>potency × receipt</i></b></div></div>
+        <button id="open-shop" class="shop-teaser"><span class="shop-icon">⚒</span><span><b>THE NIGHT MARKET</b><small>Trade coin for curiosities</small></span><span class="shop-arrow">↗</span></button>
+      </aside>
+    </section>
+    <footer><span>ALCHEMY IS JUST PATIENCE WITH BETTER LIGHTING.</span><span>VER. 1.0 <b>✳</b></span></footer>
+  </main>
+
+  <div class="modal-backdrop hidden" id="modal-backdrop" role="dialog" aria-modal="true"><div class="modal" id="modal-content"></div></div>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="game.js"></script>
+</body>
+</html>
