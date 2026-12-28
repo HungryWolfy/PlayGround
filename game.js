@@ -47,9 +47,25 @@
   ];
   const chapters = [
     { name: 'The Verdant Mile', line: 'Gather what the forest forgot.', target: 320 },
-    { name: 'Saltglass Coast', line: 'The tide leaves strange things behind.', target: 500 },
-    { name: 'The Cinder Archive', line: 'Read the old flames carefully.', target: 760 },
-    { name: 'Moon at the Summit', line: 'One perfect batch. Nothing less.', target: 1080 }
+    { name: 'The Verdant Mile', line: 'Every bottle earns its keep.', target: 380 },
+    { name: 'The Verdant Mile', line: 'The grove yields deeper secrets.', target: 460 },
+    { name: 'The Mineral Verdict', line: 'The mountain tests every formula.', target: 560, boss: true, rule: 'Only potions containing Mineral ingredients count', kind: 'mineral' },
+    { name: 'Saltglass Coast', line: 'The tide leaves strange things behind.', target: 620 },
+    { name: 'Saltglass Coast', line: 'Salt gathers beneath the moon.', target: 700 },
+    { name: 'Saltglass Coast', line: 'A stranger shore, a sharper brew.', target: 790 },
+    { name: 'The Threefold Tide', line: 'Variety is held in contempt here.', target: 900, boss: true, rule: 'Add at least 3 components of the same kind', kind: 'sameKind' },
+    { name: 'The Cinder Archive', line: 'Read the old flames carefully.', target: 980 },
+    { name: 'The Cinder Archive', line: 'The embers remember everything.', target: 1080 },
+    { name: 'The Cinder Archive', line: 'Distill without fear.', target: 1180 },
+    { name: 'The Rankless Flame', line: 'The archive forbids familiar steps.', target: 1300, boss: true, rule: 'Use exactly 5 components with 5 different ranks', kind: 'uniqueRanks' },
+    { name: 'Moon at the Summit', line: 'The thin air sharpens thought.', target: 1420 },
+    { name: 'Moon at the Summit', line: 'Only moonlit paths remain.', target: 1540 },
+    { name: 'Moon at the Summit', line: 'Hold steady through the ascent.', target: 1660 },
+    { name: 'The Lunar Concord', line: 'All families must agree.', target: 1800, boss: true, rule: 'Use at least 4 different families', kind: 'families' },
+    { name: 'The Final Ascent', line: 'The formula nears completion.', target: 1950 },
+    { name: 'The Final Ascent', line: 'Patience becomes mastery.', target: 2100 },
+    { name: 'The Final Ascent', line: 'One last daring batch.', target: 2260 },
+    { name: 'The Apothecary Crown', line: 'Complete the legendary formula.', target: 2450, boss: true, rule: 'Use at least 4 components and at least 2 families', kind: 'confluence' }
   ];
   const $ = (selector) => document.querySelector(selector);
   let nextId = 1;
@@ -57,7 +73,7 @@
     chapter: 0, target: 320, score: 0, coins: 8, brews: 3, refines: 2,
     deck: [], drawPile: [], discardPile: [], hand: [], selected: new Set(),
     relics: [], ledger: [], lastBrew: null, chapterCleared: false, ended: false,
-    market: [], toastTimer: null
+    market: [], marketRefreshes: 0, boosts: {}, toastTimer: null
   };
 
   function makeCard(template) { return { ...template, id: nextId++ }; }
@@ -180,13 +196,14 @@
     render();
   }
   function renderRelics() {
-    $('#relic-count').textContent = `${state.relics.length} / 3`;
+    $('#relic-count').textContent = `${state.relics.length} / 6`;
     const list = $('#relic-list');
     if (!state.relics.length) {
       list.innerHTML = '<div class="empty-relic">No relics yet.<br><span>Find a little magic.</span></div>';
       return;
     }
-    list.innerHTML = state.relics.map(relic => `<div class="relic-item"><span class="relic-icon">${relic.icon}</span><div><b>${relic.name}</b><small>${relic.description}</small></div></div>`).join('');
+    list.innerHTML = state.relics.map((relic, index) => `<div class="relic-item"><span class="relic-icon">${relic.icon}</span><div><b>${relic.name}</b><small>${relic.description}</small></div><button class="relic-sell" data-sell-relic="${index}" aria-label="Sell ${relic.name}">SELL</button></div>`).join('');
+    list.querySelectorAll('[data-sell-relic]').forEach(button => button.addEventListener('click', () => sellRelic(Number(button.dataset.sellRelic))));
   }
   function renderLedger() {
     const ledger = $('#ledger');
@@ -199,7 +216,12 @@
   function render() {
     const chapter = chapters[state.chapter] || chapters[chapters.length - 1];
     $('#chapter-number').textContent = String(state.chapter + 1).padStart(2, '0');
-    $('#run-number').textContent = String(state.chapter + 1).padStart(2, '0');
+    $('#run-number').textContent = `${String(state.chapter + 1).padStart(2, '0')} / 20`;
+    $('#round-kind').innerHTML = `${chapter.boss ? 'BOSS' : 'ROUND'} <b>${String(state.chapter + 1).padStart(2, '0')}</b>`;
+    $('#boss-mark').textContent = chapter.boss ? '♛' : '☾';
+    $('#boss-mark').classList.toggle('is-boss', !!chapter.boss);
+    $('#boss-rule').textContent = chapter.boss ? `BOSS RULE · ${chapter.rule}` : '';
+    $('#boss-rule').classList.toggle('hidden', !chapter.boss);
     $('#chapter-name').textContent = chapter.name;
     $('#chapter-line').textContent = chapter.line;
     $('#target-value').textContent = state.target.toLocaleString();
@@ -224,9 +246,28 @@
       $('#still-caption-text').textContent = 'Select a recipe to begin.';
     }
   }
+  function satisfiesBossRule(cards) {
+    const boss = chapters[state.chapter];
+    if (!boss.boss) return true;
+    const familiesUsed = new Set(cards.map(card => card.family));
+    const familyCounts = cards.reduce((counts, card) => {
+      counts[card.family] = (counts[card.family] || 0) + 1;
+      return counts;
+    }, {});
+    if (boss.kind === 'mineral') return cards.some(card => card.family === 'Mineral');
+    if (boss.kind === 'sameKind') return Object.values(familyCounts).some(count => count >= 3);
+    if (boss.kind === 'uniqueRanks') return cards.length === 5 && new Set(cards.map(card => card.rank)).size === 5;
+    if (boss.kind === 'families') return familiesUsed.size >= 4;
+    if (boss.kind === 'confluence') return cards.length >= 4 && familiesUsed.size >= 2;
+    return true;
+  }
   function brew() {
     if (!state.selected.size || state.chapterCleared || state.ended) return;
     const cards = getSelectedCards();
+    if (!satisfiesBossRule(cards)) {
+      toast(`Boss rule: ${chapters[state.chapter].rule}. Choose a different recipe.`);
+      return;
+    }
     const result = calculateBrew(cards);
     state.score += result.price;
     state.brews--;
@@ -285,9 +326,10 @@
     showModal(`<div class="modal-head"><div><div class="modal-kicker">A FIELD GUIDE FOR THE UNINITIATED</div><h2>Make something marvelous.</h2></div><button class="close-modal" data-close aria-label="Close">×</button></div><div class="instructions"><div class="instruction"><em>01</em><div><b>Choose up to five ingredients</b><p>Each component carries a family and a potency. Matching families and ascending ranks make stronger receipts.</p></div></div><div class="instruction"><em>02</em><div><b>Read your receipt</b><p>Pair, Three of a Kind, Sequence, Confluence and Quintessence each give a different multiplier. The best receipt is highlighted.</p></div></div><div class="instruction"><em>03</em><div><b>Brew for a price</b><p>Potency plus the receipt's bonus, multiplied by its multiplier, becomes the potion's selling price. Reach the chapter's batch value in three brews.</p></div></div><div class="instruction"><em>04</em><div><b>Refine and invest</b><p>Refine twice each chapter to redraw. Earn coin when you clear a chapter, then visit the Night Market for ingredients and relics.</p></div></div></div><div class="modal-actions"><button class="button button-primary" data-close>BACK TO THE STILL ↗</button></div>`);
   }
   function generateMarket() {
-    const ingredients = shuffle(ingredientCatalog).slice(0, 3).map((item, index) => ({ ...item, productId: `i-${state.chapter}-${index}`, type: 'ingredient', price: 4 + Math.floor(item.value / 8) }));
+    const stockId = `${state.chapter}-${state.marketRefreshes}-${Date.now()}`;
+    const ingredients = shuffle(ingredientCatalog).slice(0, 3).map((item, index) => ({ ...item, productId: `i-${stockId}-${index}`, type: 'ingredient', price: 4 + Math.floor(item.value / 8) }));
     const availableRelics = relicCatalog.filter(item => !state.relics.some(owned => owned.kind === item.kind));
-    const relics = shuffle(availableRelics).slice(0, 2).map((item, index) => ({ ...item, productId: `r-${state.chapter}-${index}`, type: 'relic', price: 8 }));
+    const relics = shuffle(availableRelics).slice(0, 2).map((item, index) => ({ ...item, productId: `r-${stockId}-${index}`, type: 'relic', price: 8 }));
     state.market = [...ingredients, ...relics];
   }
   function showShop() {
@@ -295,7 +337,7 @@
     const canContinue = state.chapterCleared || state.ended;
     const products = state.market.map(item => {
       const ownedRelic = item.type === 'relic' && state.relics.some(relic => relic.kind === item.kind);
-      const fullRelics = item.type === 'relic' && state.relics.length >= 3;
+      const fullRelics = item.type === 'relic' && state.relics.length >= 6;
       const bought = item.bought || ownedRelic;
       const disabled = bought || fullRelics || state.coins < item.price;
       const buttonText = bought ? 'SOLD' : fullRelics ? 'FULL' : `¤ ${item.price}`;
@@ -303,15 +345,26 @@
       return `<div class="market-item"><div class="market-art" style="color:${item.type === 'ingredient' ? families[item.family].color : '#b68c4e'}">${item.icon}</div><div class="market-info"><b>${item.name}</b><small>${caption}</small></div><button class="buy-button" data-buy="${item.productId}" ${disabled ? 'disabled' : ''}>${buttonText}</button></div>`;
     }).join('');
     const continueButton = canContinue ? `<button class="button button-primary" id="continue-button">${state.chapter >= chapters.length - 1 && state.chapterCleared ? 'COMPLETE THE EXPEDITION ↗' : state.chapterCleared ? 'SET OUT AGAIN ↗' : 'START A NEW EXPEDITION ↗'}</button>` : '';
-    showModal(`<div class="modal-head"><div><div class="modal-kicker">A QUIET PLACE BETWEEN CHAPTERS</div><h2>The Night Market</h2></div><button class="close-modal" data-close aria-label="Close">×</button></div><p>Strange wares, fair-ish prices. Your carried relics work in every batch.</p><div class="market-items">${products}</div><div class="market-footer"><span>YOUR PURSE</span><b>¤ ${state.coins}</b></div><div class="modal-actions"><button class="button button-quiet" data-close>BACK TO WORKBENCH</button>${continueButton}</div>`);
+    const refreshLabel = state.marketRefreshes >= 2 ? 'REFRESH LIMIT REACHED' : `REFRESH · ¤ 3 (${2 - state.marketRefreshes} LEFT)`;
+    showModal(`<div class="modal-head"><div><div class="modal-kicker">A QUIET PLACE BETWEEN ROUNDS</div><h2>The Night Market</h2></div><button class="close-modal" data-close aria-label="Close">×</button></div><p>Strange wares, fair-ish prices. Your carried relics work in every batch.</p><div class="market-items">${products}</div><div class="market-footer"><span>YOUR PURSE · ${state.relics.length}/6 RELICS</span><b>¤ ${state.coins}</b></div><div class="modal-actions market-actions"><button class="button button-quiet" id="refresh-market" ${state.marketRefreshes >= 2 || state.coins < 3 ? 'disabled' : ''}>${refreshLabel}</button><button class="button button-quiet" id="manage-relics">RELICS</button><button class="button button-quiet" data-close>BACK</button>${continueButton}</div>`);
     $('#modal-content').querySelectorAll('[data-buy]').forEach(button => button.addEventListener('click', () => buyProduct(button.dataset.buy)));
+    $('#refresh-market').addEventListener('click', refreshMarket);
+    $('#manage-relics').addEventListener('click', showRelicMenu);
     const continueEl = $('#continue-button');
     if (continueEl) continueEl.addEventListener('click', continueRun);
+  }
+  function refreshMarket() {
+    if (state.marketRefreshes >= 2 || state.coins < 3) return;
+    state.coins -= 3;
+    state.marketRefreshes++;
+    generateMarket();
+    showShop();
+    toast('The market has new curiosities.');
   }
   function buyProduct(productId) {
     const item = state.market.find(product => product.productId === productId);
     if (!item || item.bought || state.coins < item.price) return;
-    if (item.type === 'relic' && state.relics.length >= 3) { toast('Your relic shelf is full.'); return; }
+    if (item.type === 'relic' && state.relics.length >= 6) { toast('Your relic shelf is full. Sell one to make room.'); return; }
     state.coins -= item.price;
     item.bought = true;
     if (item.type === 'ingredient') {
@@ -322,6 +375,82 @@
     render();
     showShop();
     toast(`${item.name} added to your collection.`);
+  }
+  function finishBossReward() {
+    state.market = [];
+    state.marketRefreshes = 0;
+    if (state.chapter >= chapters.length - 1) showFinalWin();
+    else showShop();
+  }
+  function showBossReward() {
+    const round = chapters[state.chapter];
+    showModal(`<div class="modal-head"><div><div class="modal-kicker">BOSS REWARD · ROUND ${String(state.chapter + 1).padStart(2, '0')}</div><h2>Choose your reward.</h2></div></div><p>One reward, permanently woven into your expedition.</p><div class="reward-options"><button class="reward-option" data-reward="remove"><span>✂</span><b>Prune the deck</b><small>Remove any 2 components from your collection.</small></button><button class="reward-option" data-reward="rare"><span>✧</span><b>Claim a rare relic</b><small>Take a powerful relic. You may sell one if your shelf is full.</small></button><button class="reward-option" data-reward="boost"><span>✦</span><b>Deepen the essence</b><small>Choose 2 components; each gains +2 potency.</small></button></div><p class="reward-footnote">The defeated rule: ${round.rule}</p>`);
+    $('#modal-content').querySelector('[data-reward="remove"]').addEventListener('click', () => showComponentReward('remove'));
+    $('#modal-content').querySelector('[data-reward="rare"]').addEventListener('click', showRareReward);
+    $('#modal-content').querySelector('[data-reward="boost"]').addEventListener('click', () => showComponentReward('boost'));
+  }
+  function showComponentReward(mode) {
+    const boosting = mode === 'boost';
+    const title = boosting ? 'Choose 2 components to strengthen.' : 'Choose 2 components to remove.';
+    const selection = state.deck.map(card => `<label class="reward-component"><input type="checkbox" data-card-choice="${card.id}"><span class="component-mini-icon" style="color:${families[card.family].color}">${card.icon}</span><span><b>${card.name}</b><small>${card.family} · Rank ${card.rank} · +${card.value} potency</small></span></label>`).join('');
+    showModal(`<div class="modal-head"><div><div class="modal-kicker">BOSS REWARD · COMPONENT SELECTION</div><h2>${title}</h2></div></div><p>Select exactly two components from your deck (${state.deck.length} total).</p><div class="reward-component-list">${selection}</div><div class="reward-selection-footer"><span><b id="reward-selected-count">0</b> / 2 selected</span><button class="button button-primary" id="confirm-component-reward" disabled>${boosting ? 'APPLY POTENCY +2' : 'REMOVE COMPONENTS'}</button></div>`);
+    const modal = $('#modal-content');
+    const choices = [...modal.querySelectorAll('[data-card-choice]')];
+    choices.forEach(input => input.addEventListener('change', () => {
+      const checked = choices.filter(choice => choice.checked);
+      if (checked.length > 2) input.checked = false;
+      const count = choices.filter(choice => choice.checked).length;
+      $('#reward-selected-count').textContent = count;
+      $('#confirm-component-reward').disabled = count !== 2;
+    }));
+    $('#confirm-component-reward').addEventListener('click', () => {
+      const ids = new Set(choices.filter(choice => choice.checked).map(choice => Number(choice.dataset.cardChoice)));
+      if (ids.size !== 2) return;
+      if (boosting) {
+        state.deck.forEach(card => { if (ids.has(card.id)) card.value += 2; });
+        toast('Two components gained +2 potency.');
+      } else {
+        state.deck = state.deck.filter(card => !ids.has(card.id));
+        state.hand = state.hand.filter(card => !ids.has(card.id));
+        state.drawPile = state.drawPile.filter(card => !ids.has(card.id));
+        state.discardPile = state.discardPile.filter(card => !ids.has(card.id));
+        state.selected.clear();
+        toast('Two components were removed from your deck.');
+      }
+      render();
+      finishBossReward();
+    });
+  }
+  function showRareReward() {
+    if (state.relics.length >= 6) {
+      const choices = state.relics.map((relic, index) => `<div class="market-item"><div class="market-art">${relic.icon}</div><div class="market-info"><b>${relic.name}</b><small>${relic.description}</small></div><button class="buy-button" data-reward-sell="${index}">SELL · ¤5</button></div>`).join('');
+      showModal(`<div class="modal-head"><div><div class="modal-kicker">RELIC SHELF FULL</div><h2>Make room for a rare relic.</h2></div></div><p>Sell one carried relic for ¤5, then your boss reward will be claimed.</p><div class="market-items">${choices}</div>`);
+      $('#modal-content').querySelectorAll('[data-reward-sell]').forEach(button => button.addEventListener('click', () => sellRelic(Number(button.dataset.rewardSell), showRareReward)));
+      return;
+    }
+    const rareKinds = new Set(['lens', 'antler', 'tongs', 'cicada']);
+    const owned = new Set(state.relics.map(relic => relic.kind));
+    let candidates = relicCatalog.filter(relic => rareKinds.has(relic.kind) && !owned.has(relic.kind));
+    if (!candidates.length) candidates = relicCatalog.filter(relic => !owned.has(relic.kind));
+    const relic = shuffle(candidates)[0];
+    if (!relic) { toast('There are no relics left to claim.'); showBossReward(); return; }
+    state.relics.push({ ...relic });
+    render();
+    toast(`${relic.name} joined your collection.`);
+    finishBossReward();
+  }
+  function showRelicMenu() {
+    const entries = state.relics.length ? state.relics.map((relic, index) => `<div class="relic-manage-item"><span class="relic-icon">${relic.icon}</span><div><b>${relic.name}</b><small>${relic.description}</small></div><button class="buy-button" data-sell-menu="${index}">SELL · ¤5</button></div>`).join('') : '<div class="empty-relic">No relics carried yet.<br><span>Find a little magic at the market.</span></div>';
+    showModal(`<div class="modal-head"><div><div class="modal-kicker">RELIC COLLECTION · ${state.relics.length} / 6</div><h2>Your keepsakes.</h2></div><button class="close-modal" data-close aria-label="Close">×</button></div><p>Sell a relic for ¤5 to make room for something new. Relics remain active until sold.</p><div class="relic-manage-list">${entries}</div><div class="modal-actions"><button class="button button-primary" data-close>BACK TO THE STILL ↗</button></div>`);
+    $('#modal-content').querySelectorAll('[data-sell-menu]').forEach(button => button.addEventListener('click', () => sellRelic(Number(button.dataset.sellMenu), showRelicMenu)));
+  }
+  function sellRelic(index, callback) {
+    if (!Number.isInteger(index) || !state.relics[index]) return;
+    const [relic] = state.relics.splice(index, 1);
+    state.coins += 5;
+    render();
+    toast(`${relic.name} sold for ¤5.`);
+    if (callback) callback();
   }
   function continueRun() {
     closeModal();
@@ -336,20 +465,28 @@
     if (state.chapterCleared) {
       state.chapter++;
       state.market = [];
+      state.marketRefreshes = 0;
       beginChapter();
-      toast(`Chapter ${state.chapter + 1} begins. Your purse is ready.`);
+      toast(`Round ${state.chapter + 1} begins. Your purse is ready.`);
     }
   }
   function showChapterClear() {
     if (state.ended || !state.chapterCleared) return;
-    state.coins += 10 + (state.chapter + 1) * 2;
+    const round = chapters[state.chapter];
     const earned = 10 + (state.chapter + 1) * 2;
+    state.coins += earned;
     const final = state.chapter === chapters.length - 1;
-    showModal(`<div class="chapter-win"><div class="win-seal">✳</div><div class="modal-kicker">CHAPTER ${String(state.chapter + 1).padStart(2, '0')} DISTILLED</div><h2>${final ? 'The great work.' : 'A batch well made.'}</h2><p>${final ? 'The old formula glows in the glass. You have done what generations could not.' : 'Your potion finds a buyer before the glass has cooled. The road continues.'}</p><div class="win-stats"><div><b>¤ ${state.score.toLocaleString()}</b><span>BATCH VALUE</span></div><div><b>+¤ ${earned}</b><span>EXPEDITION COIN</span></div></div><div class="modal-actions"><button class="button button-primary" id="market-after-win">VISIT NIGHT MARKET ↗</button></div></div>`);
-    $('#market-after-win').addEventListener('click', showShop);
+    const title = round.boss ? 'The boss is vanquished.' : final ? 'The great work.' : 'A batch well made.';
+    const copy = round.boss ? `You mastered the rule: ${round.rule}. Claim a reward before returning to the market.` : final ? 'The old formula glows in the glass. You have completed all twenty rounds.' : 'Your potion finds a buyer before the glass has cooled. The road continues.';
+    showModal(`<div class="chapter-win"><div class="win-seal">${round.boss ? '♛' : '✳'}</div><div class="modal-kicker">ROUND ${String(state.chapter + 1).padStart(2, '0')} ${round.boss ? 'BOSS DEFEATED' : 'CLEARED'}</div><h2>${title}</h2><p>${copy}</p><div class="win-stats"><div><b>¤ ${state.score.toLocaleString()}</b><span>BATCH VALUE</span></div><div><b>+¤ ${earned}</b><span>EXPEDITION COIN</span></div></div><div class="modal-actions"><button class="button button-primary" id="round-clear-continue">${round.boss ? 'CHOOSE BOSS REWARD ↗' : final ? 'COMPLETE THE EXPEDITION ↗' : 'VISIT NIGHT MARKET ↗'}</button></div></div>`);
+    $('#round-clear-continue').addEventListener('click', () => {
+      if (round.boss) showBossReward();
+      else if (final) showFinalWin();
+      else showShop();
+    });
   }
   function showFinalWin() {
-    showModal(`<div class="chapter-win"><div class="win-seal">☼</div><div class="modal-kicker">THE LAST GREAT BATCH</div><h2>Master of the still.</h2><p>Four chapters, countless curious ingredients, one legendary elixir. The alchemical arts are yours to keep.</p><div class="win-stats"><div><b>${state.relics.length}</b><span>RELICS FOUND</span></div><div><b>${state.deck.length}</b><span>COMPONENTS KEPT</span></div></div><div class="modal-actions"><button class="button button-primary" id="new-run">BEGIN A NEW EXPEDITION ↗</button></div></div>`);
+    showModal(`<div class="chapter-win"><div class="win-seal">☼</div><div class="modal-kicker">THE LAST GREAT BATCH · 20 ROUNDS</div><h2>Master of the still.</h2><p>Twenty rounds, five bosses, countless curious ingredients, one legendary elixir. The alchemical arts are yours to keep.</p><div class="win-stats"><div><b>${state.relics.length}</b><span>RELICS FOUND</span></div><div><b>${state.deck.length}</b><span>COMPONENTS KEPT</span></div></div><div class="modal-actions"><button class="button button-primary" id="new-run">BEGIN A NEW EXPEDITION ↗</button></div></div>`);
     $('#new-run').addEventListener('click', resetGame);
   }
   function showGameOver() {
@@ -367,6 +504,7 @@
   $('#brew-button').addEventListener('click', brew);
   $('#discard-button').addEventListener('click', refine);
   $('#open-shop').addEventListener('click', showShop);
+  $('#relic-menu-button').addEventListener('click', showRelicMenu);
   $('#help-button').addEventListener('click', showHowTo);
   $('#modal-backdrop').addEventListener('click', (event) => { if (event.target === $('#modal-backdrop')) closeModal(); });
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && !$('#modal-backdrop').classList.contains('hidden')) closeModal(); });
