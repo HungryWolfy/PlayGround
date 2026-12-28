@@ -68,6 +68,14 @@
     { name: 'The Apothecary Crown', line: 'Complete the legendary formula.', target: 2450, boss: true, rule: 'Use at least 4 components and at least 2 families', kind: 'confluence' }
   ];
   const $ = (selector) => document.querySelector(selector);
+  const setText = (selector, value) => {
+    const element = $(selector);
+    if (element) element.textContent = value;
+  };
+  const setClass = (selector, className, enabled) => {
+    const element = $(selector);
+    if (element) element.classList.toggle(className, enabled);
+  };
   let nextId = 1;
   const state = {
     chapter: 0, target: 320, score: 0, coins: 8, brews: 3, refines: 2,
@@ -215,12 +223,13 @@
   }
   function render() {
     const chapter = chapters[state.chapter] || chapters[chapters.length - 1];
-    $('#chapter-number').textContent = String(state.chapter + 1).padStart(2, '0');
-    $('#run-number').textContent = `${String(state.chapter + 1).padStart(2, '0')} / 20`;
-    $('#round-kind').innerHTML = `${chapter.boss ? 'BOSS' : 'ROUND'} <b>${String(state.chapter + 1).padStart(2, '0')}</b>`;
-    $('#boss-mark').textContent = chapter.boss ? '♛' : '☾';
-    $('#boss-mark').classList.toggle('is-boss', !!chapter.boss);
-    $('#boss-rule').textContent = chapter.boss ? `BOSS RULE · ${chapter.rule}` : '';
+    setText('#chapter-number', String(state.chapter + 1).padStart(2, '0'));
+    setText('#run-number', `${String(state.chapter + 1).padStart(2, '0')} / 20`);
+    const roundKind = $('#round-kind');
+    if (roundKind) roundKind.innerHTML = `${chapter.boss ? 'BOSS' : 'ROUND'} <b>${String(state.chapter + 1).padStart(2, '0')}</b>`;
+    setText('#boss-mark', chapter.boss ? '♛' : '☾');
+    setClass('#boss-mark', 'is-boss', !!chapter.boss);
+    setText('#boss-rule', chapter.boss ? `BOSS RULE · ${chapter.rule}` : '');
     $('#boss-rule').classList.toggle('hidden', !chapter.boss);
     $('#chapter-name').textContent = chapter.name;
     $('#chapter-line').textContent = chapter.line;
