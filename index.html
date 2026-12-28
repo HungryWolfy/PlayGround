@@ -15,16 +15,17 @@
   <main class="game-shell">
     <header class="topbar">
       <div class="brand"><div class="brand-mark">✳</div><div><div class="brand-name">APOTHECARY</div><div class="brand-sub">THE LAST GREAT BATCH</div></div></div>
-      <div class="top-meta"><div class="run-stamp"><span class="live-dot"></span> FIELD NOTES <b id="run-number">01</b></div><button class="icon-button" id="help-button" aria-label="How to play">?</button></div>
+      <div class="top-meta"><div class="run-stamp"><span class="live-dot"></span> ROUND <b id="run-number">01 / 20</b></div><button class="icon-button" id="relic-menu-button" aria-label="View relics">◇</button><button class="icon-button" id="help-button" aria-label="How to play">?</button></div>
     </header>
 
     <section class="game-layout">
       <aside class="left-rail">
         <div class="rail-heading">THE EXPEDITION</div>
         <div class="round-card">
-          <div class="round-top"><span>CHAPTER <b id="chapter-number">01</b></span><span class="moon">☾</span></div>
+          <div class="round-top"><span id="round-kind">ROUND <b id="chapter-number">01</b></span><span class="moon" id="boss-mark">☾</span></div>
           <h1 id="chapter-name">The Verdant Mile</h1>
           <p id="chapter-line">Gather what the forest forgot.</p>
+          <p id="boss-rule" class="boss-rule hidden"></p>
           <div class="goal-label">BATCH VALUE REQUIRED</div>
           <div class="goal-value"><span>¤</span><strong id="target-value">320</strong></div>
           <div class="progress-track"><div id="progress-fill"></div></div>
@@ -34,7 +35,7 @@
           <div class="resource-box"><span class="resource-icon">◉</span><div><small>COIN</small><b id="coins-value">¤ 8</b></div></div>
           <div class="resource-box"><span class="resource-icon">⌁</span><div><small>BREWS</small><b id="brews-value">3 / 3</b></div></div>
         </div>
-        <div class="rail-heading relic-title">RELICS <span id="relic-count">0 / 3</span></div>
+        <div class="rail-heading relic-title">RELICS <span id="relic-count">0 / 6</span></div>
         <div id="relic-list" class="relic-list"><div class="empty-relic">No relics yet.<br><span>Find a little magic.</span></div></div>
         <div class="rail-note"><span>✦</span> A careful hand makes<br>an extraordinary batch.</div>
       </aside>
